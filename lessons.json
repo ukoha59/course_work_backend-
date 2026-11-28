@@ -1,0 +1,122 @@
+[
+  {
+    "id": 1,
+    "title": "Algebra Foundations",
+    "imageUrl": "https://images.unsplash.com/photo-1635070041078-e363dbe005cb",
+    "subject": "Mathematics",
+    "location": "Port Louis",
+    "description": "Build confidence with equations, expressions, and core algebra skills.",
+    "instructor": "Alex Morgan",
+    "availableSeats": 5,
+    "duration": "8 weeks",
+    "price": 25
+  },
+  {
+    "id": 2,
+    "title": "Introduction to Biology",
+    "imageUrl": "https://images.unsplash.com/photo-1530026405186-ed1f139313f8",
+    "subject": "Science",
+    "location": "Quatre Bornes",
+    "description": "Explore cells, ecosystems, and the fundamentals of living things.",
+    "instructor": "Jamie Patel",
+    "availableSeats": 6,
+    "duration": "8 weeks",
+    "price": 35
+  },
+  {
+    "id": 3,
+    "title": "Creative English Writing",
+    "imageUrl": "https://images.unsplash.com/photo-1455390582262-044cdead277a",
+    "subject": "English",
+    "location": "Curepipe",
+    "description": "Practice clear writing, grammar, storytelling, and thoughtful essay structure.",
+    "instructor": "Taylor Reed",
+    "availableSeats": 5,
+    "duration": "6 weeks",
+    "price": 30
+  },
+  {
+    "id": 4,
+    "title": "World History Essentials",
+    "imageUrl": "https://images.unsplash.com/photo-1461360370896-922624d12aa1",
+    "subject": "History",
+    "location": "Rose Hill",
+    "description": "Connect key events and ideas that shaped the modern world.",
+    "instructor": "Jordan Lee",
+    "availableSeats": 4,
+    "duration": "8 weeks",
+    "price": 40
+  },
+  {
+    "id": 5,
+    "title": "Coding with JavaScript",
+    "imageUrl": "https://images.unsplash.com/photo-1516321318423-f06f85e504b3",
+    "subject": "Computer Science",
+    "location": "Ebene",
+    "description": "Learn programming fundamentals by building interactive projects.",
+    "instructor": "Sam Rivera",
+    "availableSeats": 7,
+    "duration": "10 weeks",
+    "price": 50
+  },
+  {
+    "id": 6,
+    "title": "Drawing and Visual Arts",
+    "imageUrl": "https://images.unsplash.com/photo-1513364776144-60967b0f800f",
+    "subject": "Art",
+    "location": "Moka",
+    "description": "Experiment with drawing techniques, color, and composition to create original artwork.",
+    "instructor": "Morgan Ellis",
+    "availableSeats": 6,
+    "duration": "6 weeks",
+    "price": 45
+  },
+  {
+    "id": 7,
+    "title": "Beginner Guitar Workshop",
+    "imageUrl": "https://images.unsplash.com/photo-1510915361894-db8b60106cb1",
+    "subject": "Music",
+    "location": "Flic en Flac",
+    "description": "Learn guitar basics, simple chords, and how to play your first songs.",
+    "instructor": "Chris Laurent",
+    "availableSeats": 5,
+    "duration": "8 weeks",
+    "price": 55
+  },
+  {
+    "id": 8,
+    "title": "French Conversation Club",
+    "imageUrl": "https://images.unsplash.com/photo-1503676260728-1c00da094a0b",
+    "subject": "French",
+    "location": "Grand Baie",
+    "description": "Build everyday French vocabulary and speaking confidence through guided conversation.",
+    "instructor": "Camille Durand",
+    "availableSeats": 8,
+    "duration": "6 weeks",
+    "price": 35
+  },
+  {
+    "id": 9,
+    "title": "Geography and Our Changing Planet",
+    "imageUrl": "https://images.unsplash.com/photo-1521295121783-8a321d551ad2",
+    "subject": "Geography",
+    "location": "Mahebourg",
+    "description": "Explore maps, climates, and the ways people and environments shape one another.",
+    "instructor": "Avery Chen",
+    "availableSeats": 5,
+    "duration": "7 weeks",
+    "price": 40
+  },
+  {
+    "id": 10,
+    "title": "Money Smarts for Students",
+    "imageUrl": "https://images.unsplash.com/photo-1554224155-6726b3ff858f",
+    "subject": "Economics",
+    "location": "Tamarin",
+    "description": "Discover budgeting, saving, and the everyday choices behind how money works.",
+    "instructor": "Riley James",
+    "availableSeats": 6,
+    "duration": "5 weeks",
+    "price": 30
+  }
+]
