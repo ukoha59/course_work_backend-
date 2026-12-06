@@ -25,6 +25,27 @@ app.get('/api/lessons', async (req, res) => {
   // return res.json(lessons)
 })
 
+app.get('/api/enrolments', async (req, res) => {
+  const studentNames = await getCollection('bookings').distinct('userName', {
+    userName: { $type: 'string' }
+  })
+  const uniqueStudentNames = new Set(
+    studentNames.map((name) => name.trim().toLowerCase()).filter(Boolean)
+  )
+
+  res.json({ enrolledStudentCount: uniqueStudentNames.size })
+})
+
+app.get('/api/teachers', async (req, res) => {
+  const teacherNames = await getCollection('lessons').distinct('instructor', {
+    instructor: { $type: 'string' }
+  })
+  const teachers = [...new Set(teacherNames.map((name) => name.trim()).filter(Boolean))]
+    .sort((first, second) => first.localeCompare(second, undefined, { sensitivity: 'base' }))
+
+  res.json(teachers)
+})
+
 app.get('/api/cart/:cartId', async (req, res) => {
   res.json({ items: await getCartItems(req.params.cartId) })
 })
