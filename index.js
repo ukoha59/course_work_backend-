@@ -3,6 +3,7 @@ const path = require('path')
 const lessons = require('./lessons.json')
 const DATABASE_NAME = 'coursework_database'
 const MAX_AVAILABLE_SEATS = 5
+const CART_RESERVATION_TTL_MS = 15 * 60 * 1000
 require('dotenv').config({ path: path.join(__dirname, '.env') })
 const { MongoClient } = require('mongodb')
 const cors = require('cors')
@@ -15,6 +16,7 @@ app.use(cors())
 app.use(express.json())
 
 app.get('/api/lessons', async (req, res) => {
+  await releaseExpiredReservations()
   const lessonDocuments = await getCollection('lessons')
     .find()
     .sort({ _id: 1 })
@@ -47,39 +49,128 @@ app.get('/api/teachers', async (req, res) => {
 })
 
 app.get('/api/cart/:cartId', async (req, res) => {
+  await releaseExpiredReservations(req.params.cartId)
   res.json({ items: await getCartItems(req.params.cartId) })
 })
 
 app.post('/api/cart/:cartId/items', async (req, res) => {
   const lessonId = Number(req.body && req.body.lessonId)
-  const lesson = await getCollection('lessons').findOne({ _id: lessonId })
 
-  if (!lesson) {
-    return res.status(404).json({ error: 'Lesson not found.' })
+  if (!Number.isSafeInteger(lessonId) || lessonId < 1) {
+    return res.status(400).json({ error: 'A valid lesson ID is required.' })
   }
 
-  if (lesson.availableSeats < 1) {
-    return res.status(409).json({ error: 'This lesson is fully booked.' })
+  await releaseExpiredReservations()
+  const session = client.startSession()
+
+  try {
+    await session.withTransaction(async () => {
+      const lesson = await getCollection('lessons').findOne(
+        { _id: lessonId },
+        { session }
+      )
+
+      if (!lesson) {
+        throw new ApiError(404, 'Lesson not found.')
+      }
+
+      if (lesson.availableSeats < 1) {
+        throw new ApiError(409, 'This lesson is fully booked.')
+      }
+
+      const result = await getCollection('lessons').updateOne(
+        { _id: lessonId, availableSeats: { $gt: 0 } },
+        { $inc: { availableSeats: -1 } },
+        { session }
+      )
+
+      if (result.modifiedCount !== 1) {
+        throw new ApiError(409, 'This lesson is fully booked.')
+      }
+
+      await getCollection('carts').updateOne(
+        { _id: req.params.cartId },
+        {
+          $push: {
+            lessonIds: lessonId,
+            reservedLessonIds: lessonId
+          },
+          $set: {
+            reservationExpiresAt: new Date(Date.now() + CART_RESERVATION_TTL_MS)
+          }
+        },
+        { upsert: true, session }
+      )
+    })
+
+    res.status(201).json({ items: await getCartItems(req.params.cartId) })
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return res.status(error.status).json({ error: error.message })
+    }
+
+    throw error
+  } finally {
+    await session.endSession()
   }
-
-  await getCollection('carts').updateOne(
-    { _id: req.params.cartId },
-    { $addToSet: { lessonIds: lessonId } },
-    { upsert: true }
-  )
-
-  res.status(201).json({ items: await getCartItems(req.params.cartId) })
 })
 
 app.delete('/api/cart/:cartId/items/:lessonId', async (req, res) => {
   const lessonId = Number(req.params.lessonId)
+  await releaseExpiredReservations(req.params.cartId)
+  const session = client.startSession()
 
-  await getCollection('carts').updateOne(
-    { _id: req.params.cartId },
-    { $pull: { lessonIds: lessonId } }
-  )
+  try {
+    await session.withTransaction(async () => {
+      const cart = await getCollection('carts').findOne(
+        { _id: req.params.cartId },
+        { session }
+      )
 
-  res.json({ items: await getCartItems(req.params.cartId) })
+      if (!cart || !Array.isArray(cart.lessonIds)) {
+        return
+      }
+
+      const lessonIds = [...cart.lessonIds]
+      const cartItemIndex = lessonIds.indexOf(lessonId)
+
+      if (cartItemIndex < 0) {
+        return
+      }
+
+      lessonIds.splice(cartItemIndex, 1)
+
+      const reservedLessonIds = Array.isArray(cart.reservedLessonIds)
+        ? [...cart.reservedLessonIds]
+        : []
+      const reservationIndex = reservedLessonIds.indexOf(lessonId)
+
+      if (reservationIndex >= 0) {
+        reservedLessonIds.splice(reservationIndex, 1)
+        await getCollection('lessons').updateOne(
+          { _id: lessonId, availableSeats: { $lt: MAX_AVAILABLE_SEATS } },
+          { $inc: { availableSeats: 1 } },
+          { session }
+        )
+      }
+
+      await getCollection('carts').updateOne(
+        { _id: req.params.cartId },
+        {
+          $set: {
+            lessonIds,
+            reservedLessonIds,
+            reservationExpiresAt: reservedLessonIds.length ? cart.reservationExpiresAt : null
+          }
+        },
+        { session }
+      )
+    })
+
+    res.json({ items: await getCartItems(req.params.cartId) })
+  } finally {
+    await session.endSession()
+  }
 })
 
 app.post('/api/checkout/:cartId', async (req, res) => {
@@ -91,6 +182,7 @@ app.post('/api/checkout/:cartId', async (req, res) => {
     return res.status(400).json({ error: 'Please enter your name.' })
   }
 
+  await releaseExpiredReservations()
   const session = client.startSession()
   let booking
 
@@ -101,50 +193,85 @@ app.post('/api/checkout/:cartId', async (req, res) => {
         { session }
       )
 
-      if (!cart || cart.lessonIds.length === 0) {
-        throw new CheckoutError(400, 'Your cart is empty.')
+      const lessonIds = cart && Array.isArray(cart.lessonIds) ? cart.lessonIds : []
+
+      if (lessonIds.length === 0) {
+        throw new ApiError(400, 'Your cart is empty.')
       }
 
+      const lessonQuantities = countLessonIds(lessonIds)
+      const reservedLessonIds = Array.isArray(cart.reservedLessonIds)
+        ? cart.reservedLessonIds
+        : []
+      const reservedQuantities = countLessonIds(reservedLessonIds)
+      const uniqueLessonIds = [...lessonQuantities.keys()]
       const lessonDocuments = await getCollection('lessons')
-        .find({ _id: { $in: cart.lessonIds } }, { session })
+        .find({ _id: { $in: uniqueLessonIds } }, { session })
         .toArray()
-      const selectedLessons = cart.lessonIds.map((id) =>
-        lessonDocuments.find((lesson) => lesson._id === id)
-      )
+      const selectedLessons = uniqueLessonIds.map((id) =>
+        lessonDocuments.find((lesson) => lesson._id === id))
 
       if (selectedLessons.some((lesson) => !lesson)) {
-        throw new CheckoutError(409, 'A lesson in your cart is no longer available.')
+        throw new ApiError(409, 'A lesson in your cart is no longer available.')
       }
-
-      const unavailableLesson = selectedLessons.find((lesson) => lesson.availableSeats < 1)
-
-      if (unavailableLesson) {
-        throw new CheckoutError(
-          409,
-          `${unavailableLesson.title} no longer has any seats available. Remove it from your cart to continue.`
-        )
-      }
-
-      booking = selectedLessons.map((lesson) => ({
-        ...toLesson(lesson),
-        availableSeats: lesson.availableSeats - 1,
-        remainingSeats: lesson.availableSeats - 1
-      }))
 
       for (const lesson of selectedLessons) {
+        const quantity = lessonQuantities.get(lesson._id)
+        const reservedQuantity = Math.min(
+          quantity,
+          reservedQuantities.get(lesson._id) || 0
+        )
+        const quantityToReserve = quantity - reservedQuantity
+
+        if (lesson.availableSeats < quantityToReserve) {
+          throw new ApiError(
+            409,
+            `${lesson.title} no longer has enough seats available. Remove it from your cart to continue.`
+          )
+        }
+      }
+
+      for (const lesson of selectedLessons) {
+        const quantity = lessonQuantities.get(lesson._id)
+        const reservedQuantity = Math.min(
+          quantity,
+          reservedQuantities.get(lesson._id) || 0
+        )
+        const quantityToReserve = quantity - reservedQuantity
+
+        if (quantityToReserve === 0) {
+          continue
+        }
+
         const result = await getCollection('lessons').updateOne(
-          { _id: lesson._id, availableSeats: { $gt: 0 } },
-          { $inc: { availableSeats: -1 } },
+          { _id: lesson._id, availableSeats: { $gte: quantityToReserve } },
+          { $inc: { availableSeats: -quantityToReserve } },
           { session }
         )
 
         if (result.modifiedCount !== 1) {
-          throw new CheckoutError(
+          throw new ApiError(
             409,
-            `${lesson.title} no longer has any seats available. Remove it from your cart to continue.`
+            `${lesson.title} no longer has enough seats available. Remove it from your cart to continue.`
           )
         }
       }
+
+      booking = selectedLessons.map((lesson) => {
+        const quantity = lessonQuantities.get(lesson._id)
+        const reservedQuantity = Math.min(
+          quantity,
+          reservedQuantities.get(lesson._id) || 0
+        )
+        const remainingSeats = lesson.availableSeats - (quantity - reservedQuantity)
+
+        return {
+          ...toLesson(lesson),
+          quantity,
+          availableSeats: remainingSeats,
+          remainingSeats
+        }
+      })
 
       await getCollection('carts').deleteOne(
         { _id: req.params.cartId },
@@ -163,7 +290,7 @@ app.post('/api/checkout/:cartId', async (req, res) => {
       lessons: booking
     })
   } catch (error) {
-    if (error instanceof CheckoutError) {
+    if (error instanceof ApiError) {
       return res.status(error.status).json({ error: error.message })
     }
 
@@ -186,20 +313,104 @@ app.use((error, req, res, next) => {
 
 async function getCartItems(cartId) {
   const cart = await getCollection('carts').findOne({ _id: cartId })
+  const lessonQuantities = countLessonIds(
+    cart && Array.isArray(cart.lessonIds) ? cart.lessonIds : []
+  )
 
-  if (!cart || cart.lessonIds.length === 0) {
+  if (lessonQuantities.size === 0) {
     return []
   }
 
   const lessonDocuments = await getCollection('lessons')
-    .find({ _id: { $in: cart.lessonIds } })
+    .find({ _id: { $in: [...lessonQuantities.keys()] } })
     .toArray()
   const lessonsById = new Map(lessonDocuments.map((lesson) => [lesson._id, lesson]))
 
-  return cart.lessonIds
-    .map((id) => lessonsById.get(id))
+  return [...lessonQuantities.entries()]
+    .map(([id, quantity]) => {
+      const lesson = lessonsById.get(id)
+      return lesson ? { ...toLesson(lesson), quantity } : null
+    })
     .filter(Boolean)
-    .map(toLesson)
+}
+
+async function releaseExpiredReservations(cartId) {
+  const expiredCartFilter = {
+    reservationExpiresAt: { $type: 'date', $lte: new Date() },
+    reservedLessonIds: { $exists: true, $ne: [] }
+  }
+
+  if (cartId) {
+    expiredCartFilter._id = cartId
+  }
+
+  const expiredCarts = await getCollection('carts')
+    .find(expiredCartFilter)
+    .toArray()
+
+  for (const expiredCart of expiredCarts) {
+    const session = client.startSession()
+
+    try {
+      await session.withTransaction(async () => {
+        const cart = await getCollection('carts').findOne(
+          { _id: expiredCart._id },
+          { session }
+        )
+
+        if (
+          !cart ||
+          !cart.reservationExpiresAt ||
+          cart.reservationExpiresAt > new Date() ||
+          !Array.isArray(cart.reservedLessonIds) ||
+          cart.reservedLessonIds.length === 0
+        ) {
+          return
+        }
+
+        const reservedQuantities = countLessonIds(cart.reservedLessonIds)
+        const lessonIds = Array.isArray(cart.lessonIds) ? [...cart.lessonIds] : []
+
+        for (const [lessonId, quantity] of reservedQuantities) {
+          for (let seat = 0; seat < quantity; seat += 1) {
+            const lessonIndex = lessonIds.indexOf(lessonId)
+
+            if (lessonIndex < 0) {
+              break
+            }
+
+            lessonIds.splice(lessonIndex, 1)
+            await getCollection('lessons').updateOne(
+              { _id: lessonId, availableSeats: { $lt: MAX_AVAILABLE_SEATS } },
+              { $inc: { availableSeats: 1 } },
+              { session }
+            )
+          }
+        }
+
+        await getCollection('carts').updateOne(
+          { _id: cart._id },
+          {
+            $set: {
+              lessonIds,
+              reservedLessonIds: [],
+              reservationExpiresAt: null
+            }
+          },
+          { session }
+        )
+      })
+    } finally {
+      await session.endSession()
+    }
+  }
+}
+
+function countLessonIds(lessonIds) {
+  return lessonIds.reduce((quantities, lessonId) => {
+    quantities.set(lessonId, (quantities.get(lessonId) || 0) + 1)
+    return quantities
+  }, new Map())
 }
 
 function getCollection(name) {
@@ -215,7 +426,7 @@ function toLesson(document) {
   return { ...lesson, id: _id }
 }
 
-class CheckoutError extends Error {
+class ApiError extends Error {
   constructor(status, message) {
     super(message)
     this.status = status
