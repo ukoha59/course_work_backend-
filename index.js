@@ -1,6 +1,8 @@
 const express = require('express')
 const path = require('path')
 const lessons = require('./lessons.json')
+const DATABASE_NAME = 'coursework_database'
+const MAX_AVAILABLE_SEATS = 5
 require('dotenv').config({ path: path.join(__dirname, '.env') })
 const { MongoClient } = require('mongodb')
 const cors = require('cors')
@@ -208,7 +210,7 @@ async function connectToDatabase() {
 
   client = new MongoClient(uri)
   await client.connect()
-  database = client.db()
+  database = client.db(DATABASE_NAME)
 
   const lessonsCollection = getCollection('lessons')
   if (await lessonsCollection.countDocuments() === 0) {
@@ -217,6 +219,11 @@ async function connectToDatabase() {
       _id: id
     })))
   }
+
+  await lessonsCollection.updateMany(
+    { availableSeats: { $gt: MAX_AVAILABLE_SEATS } },
+    { $set: { availableSeats: MAX_AVAILABLE_SEATS } }
+  )
 
   console.log('Connected to MongoDB.')
 }
