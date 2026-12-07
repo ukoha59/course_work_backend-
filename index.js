@@ -10,7 +10,6 @@ require('dotenv').config({ path: path.join(__dirname, '.env') })
 const app = express()
 const port = process.env.PORT || 3002
 
-// Enable CORS (Access-Control-Allow-Origin is required for browser fetch from GitHub Pages / localhost)
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*')
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
