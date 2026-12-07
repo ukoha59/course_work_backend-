@@ -17,3 +17,8 @@ Set `MONGODB_URI` in `backend/.env` to the MongoDB Atlas connection string. Keep
 - `POST /cart/:cartId/items` - add one seat to a cart using `{ "lessonId": 1 }`.
 - `DELETE /cart/:cartId/items/:lessonId` - remove one seat from a cart.
 - `GET /images/:filename` - serve an image from the backend `images` directory.
+
+## Links
+Frontend_live_link: https://ukoha59.github.io/coursework_frontend/
+Backend_server_url: https://course-work-backend.onrender.com
+Backend_repo: https://github.com/ukoha59/course_work_backend-.git
