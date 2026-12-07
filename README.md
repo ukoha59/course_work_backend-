@@ -11,7 +11,7 @@ Set `MONGODB_URI` in `backend/.env` to the MongoDB Atlas connection string. Keep
 - `GET /lessons` or `GET /api/lessons` - return lessons; optional `search` or `q` searches lesson text and numeric attributes.
 - `GET /search?q=...` - search lessons.
 - `PUT /lessons/:id` - update lesson fields.
-- `POST /order` or `POST /orders` - save an order with a name, phone, and lesson details.
+- `POST /order` or `POST /orders` - save an order with a name, phone, optional email, lesson details, seat count, and calculated total.
 - `GET /enrolment/:lessonid` - return the purchased seat count and current availability for one lesson.
 - `GET /cart/:cartId` - read cart items and quantities.
 - `POST /cart/:cartId/items` - add one seat to a cart using `{ "lessonId": 1 }`.

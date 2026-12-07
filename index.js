@@ -177,11 +177,16 @@ app.post(['/order', '/orders'], async (req, res) => {
     const body = req.body || {}
     const name = String(body.name || '').trim()
     const phone = String(body.phone || '').trim()
+    const email = typeof body.email === 'string' ? body.email.trim() : ''
     const lessons = Array.isArray(body.lessons) ? body.lessons : []
     const lessonIds = Array.isArray(body.lessonIds)
       ? body.lessonIds
       : lessons.map((item) => item.id)
     const space = Number(body.space) || lessons.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0)
+    const totalPrice = lessons.reduce(
+      (sum, item) => sum + (Number(item.price) || 0) * (Number(item.quantity) || 1),
+      0
+    )
 
     if (!name || !/^[a-zA-Z\s]+$/.test(name)) {
       return res.status(400).json({ error: 'Name is required and must contain letters only.' })
@@ -194,9 +199,11 @@ app.post(['/order', '/orders'], async (req, res) => {
     const orderDoc = {
       name,
       phone,
+      email,
       lessonIds,
       lessons,
       space,
+      totalPrice,
       createdAt: new Date()
     }
 
