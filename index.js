@@ -3,6 +3,7 @@ const path = require('path')
 const fs = require('fs')
 const { MongoClient, ObjectId } = require('mongodb')
 const seedLessons = require('./lessons.json')
+const cors = require('cors')
 
 // Load environment variables from .env
 require('dotenv').config({ path: path.join(__dirname, '.env') })
@@ -10,15 +11,7 @@ require('dotenv').config({ path: path.join(__dirname, '.env') })
 const app = express()
 const port = process.env.PORT || 3002
 
-app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type')
-  if (req.method === 'OPTIONS') {
-    return res.sendStatus(200)
-  }
-  next()
-})
+app.use(cors())
 
 // Parse JSON request bodies
 app.use(express.json())
