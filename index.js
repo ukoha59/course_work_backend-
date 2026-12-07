@@ -49,8 +49,8 @@ let orderCollection
 async function connectDB() {
   try {
     await client.connect()
-    const db = client.db('aftaclass_DB')
-    const lessons = db.collection('lessons')
+    const db = client.db('coursework_database')
+    const lessons = db.collection('courses')
     const orders = db.collection('order')
 
     if (await lessons.countDocuments() === 0) {
@@ -63,7 +63,7 @@ async function connectDB() {
 
     lessonsCollection = lessons
     orderCollection = orders
-    console.log('Connected to MongoDB Atlas (aftaclass_DB: lessons, order)')
+    console.log('Connected to MongoDB Atlas (coursework_database: lessons, order)')
   } catch (err) {
     console.error('Failed to connect to MongoDB Atlas, retrying in 5 seconds:', err.message)
     setTimeout(connectDB, 5000)
@@ -113,7 +113,7 @@ app.get('/lessons', async (req, res) => {
   }
 })
 
-// [Challenge] GET /search?q=...: search lessons across attributes
+
 app.get('/search', async (req, res) => {
   try {
     const query = (req.query.q || req.query.query || req.query.search || '').trim()
@@ -125,7 +125,7 @@ app.get('/search', async (req, res) => {
   }
 })
 
-// PUT /lessons/:id: update any attribute in a lesson (e.g. availableSeats)
+// PUT /lessons/:id: update any attribute in a lesson
 app.put('/lessons/:id', async (req, res) => {
   try {
     const rawId = req.params.id
