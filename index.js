@@ -2,6 +2,7 @@ const express = require('express')
 const path = require('path')
 const fs = require('fs')
 const { MongoClient, ObjectId } = require('mongodb')
+const seedLessons = require('./lessons.json')
 
 // Load environment variables from .env
 require('dotenv').config({ path: path.join(__dirname, '.env') })
@@ -57,8 +58,19 @@ async function connectDB() {
   try {
     await client.connect()
     const db = client.db('aftaclass_DB')
-    lessonsCollection = db.collection('lessons')
-    orderCollection = db.collection('order')
+    const lessons = db.collection('lessons')
+    const orders = db.collection('order')
+
+    if (await lessons.countDocuments() === 0) {
+      await lessons.insertMany(seedLessons.map(({ id, ...lesson }) => ({
+        id,
+        ...lesson
+      })))
+      console.log(`Seeded ${seedLessons.length} lessons from lessons.json`)
+    }
+
+    lessonsCollection = lessons
+    orderCollection = orders
     console.log('Connected to MongoDB Atlas (aftaclass_DB: lessons, order)')
   } catch (err) {
     console.error('Failed to connect to MongoDB Atlas, retrying in 5 seconds:', err.message)

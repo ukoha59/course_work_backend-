@@ -4,7 +4,7 @@ Run the backend from this directory with `npm start`. It listens on port `3002` 
 
 ## MongoDB setup
 
-Set `MONGODB_URI` in `backend/.env` to the MongoDB Atlas connection string. Keep the real connection string private. The server uses the `aftaclass_DB` database with the `lessons` and `order` collections. Cart contents are kept in server memory and are cleared when the backend restarts.
+Set `MONGODB_URI` in `backend/.env` to the MongoDB Atlas connection string. Keep the real connection string private. The server uses the `aftaclass_DB` database with the `lessons` and `order` collections. If `lessons` is empty at startup, the server seeds it from `lessons.json`; existing lessons are left unchanged. Cart contents are kept in server memory and are cleared when the backend restarts.
 
 ## API
 
