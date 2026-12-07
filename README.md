@@ -1,23 +1,19 @@
 # AftaClass backend
 
-Run the backend from this directory with `npm start`. The API listens at `http://127.0.0.1:3000` by default. Open the frontend using VS Code Live Server at `http://127.0.0.1:5500` (or use the frontend served by Express at `http://127.0.0.1:3000`). The frontend sends API requests to port 3000, and the backend allows requests from the local Live Server origins.
+Run the backend from this directory with `npm start`. It listens on port `3002` by default; set `PORT` to change it. API routes accept paths with or without the `/api` prefix. The service enables cross-origin requests for browser clients.
 
 ## MongoDB setup
 
-The backend connects to MongoDB before it starts listening. Set `MONGODB_URI` in `.env` to your MongoDB Atlas connection string; `.env.example` shows the expected format. Keep the real connection string private and make sure the Atlas cluster allows connections from your development machine.
-
-The backend uses the `coursework_database` database on the configured cluster. On first startup, it seeds the `lessons` collection from `lessons.json` if that collection is empty. Cart reservations are stored in `carts`, and successful checkouts are recorded in `bookings`. Adding a seat reserves it immediately; uncompleted reservations expire 15 minutes after the last cart addition. Checkout and cart reservation updates use MongoDB transactions, so the configured MongoDB deployment must support transactions (as Atlas replica sets do).
-
-To use another backend port, set the `PORT` environment variable when starting the server and update `API_BASE_URL` in `frontend/index.js` to match.
+Set `MONGODB_URI` in `backend/.env` to the MongoDB Atlas connection string. Keep the real connection string private. The server uses the `aftaclass_DB` database with the `lessons` and `order` collections. Cart contents are kept in server memory and are cleared when the backend restarts.
 
 ## API
 
-- `GET /api/lessons` - list lessons with their current `availableSeats`.
-- `GET /api/enrolments` - return `{ "enrolledStudentCount": 3 }`, counting distinct checkout names case-insensitively. Names are the only student identifier currently stored.
-- `GET /api/teachers` - list distinct instructor names from the lessons collection.
-- `GET /api/cart/:cartId` - read a cart as `{ "items": [...] }`; each item includes its grouped `quantity`.
-- `POST /api/cart/:cartId/items` - reserve one seat using `{ "lessonId": 1 }`. Repeat the request to reserve additional seats for the same lesson until its available count reaches zero.
-- `DELETE /api/cart/:cartId/items/:lessonId` - remove one seat from a lesson in the cart and release its reservation, restoring availability.
-- `POST /api/checkout/:cartId` - book all seats in the cart using `{ "userName": "Alex" }`. On success, returns each lesson's `quantity` and `remainingSeats`, records the booking, and empties the cart.
-
-New lessons start with five available seats. Existing lesson counts above five are capped at five on startup; lower counts are preserved as seats are booked.
+- `GET /lessons` or `GET /api/lessons` - return lessons; optional `search` or `q` searches lesson text and numeric attributes.
+- `GET /search?q=...` - search lessons.
+- `PUT /lessons/:id` - update lesson fields.
+- `POST /order` or `POST /orders` - save an order with a name, phone, and lesson details.
+- `GET /enrolment/:lessonid` - return the purchased seat count and current availability for one lesson.
+- `GET /cart/:cartId` - read cart items and quantities.
+- `POST /cart/:cartId/items` - add one seat to a cart using `{ "lessonId": 1 }`.
+- `DELETE /cart/:cartId/items/:lessonId` - remove one seat from a cart.
+- `GET /images/:filename` - serve an image from the backend `images` directory.
